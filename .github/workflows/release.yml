@@ -15,10 +15,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
       - run: python -m pip install "./core[dev,plot,release]"
       - run: python -m pytest
         if: github.ref_type == 'tag'
@@ -94,7 +94,7 @@ jobs:
             "$venv/bin/python" -c "import boto3, duckdb; assert duckdb.sql('SELECT 1').fetchone() == (1,)"
             "$venv/bin/openNASR-$role" --help
           done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: deployment-assets
           path: dist/
@@ -108,11 +108,11 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: deployment-assets
           path: dist/
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
       - name: Sign and verify the manifest
         run: |
           set -euo pipefail
