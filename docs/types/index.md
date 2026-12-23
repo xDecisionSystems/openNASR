@@ -26,5 +26,6 @@ departures
 preferred-route
 flightplan
 aviation-services
+obstacles
 military-data
 ```

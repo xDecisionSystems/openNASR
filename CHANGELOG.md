@@ -7,6 +7,24 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.1.39]
+
+### Added
+
+- `openNASR.obstacles`: a loader for the FAA Digital Obstacle File (DOF), the
+  towers, stacks, turbines and other man-made obstacles the FAA publishes
+  outside NASR. `DigitalObstacleFile.from_zip` parses `DAILY_DOF_CSV.ZIP`,
+  `.within(shape, min_agl_ft=, limit=)` returns obstacles in or on a shape
+  tallest first, `.get(oas)` finds one by OAS number, and `fetch_dof` keeps a
+  copy under `cache_dir/dof` fresh (re-downloaded after 24 hours; a failed
+  refresh keeps the older copy).
+- API: an `obstacles` layer on `GET`/`POST /v1/airspace/layer`, with the
+  `min_agl_ft` filter. Points carry `type`, `lighting`, `agl_ft` and
+  `amsl_ft`; at most 5,000 tallest points are returned and `truncated` says
+  when more matched. `edition` is the file's newest change date. The DOF is not
+  tied to a NASR cycle, so `cycle` only selects the ARTCC extent. The explorer
+  draws it as a layer with a mast symbol, filled when the obstacle is lit.
+
 ## [2.1.38]
 
 ### Changed

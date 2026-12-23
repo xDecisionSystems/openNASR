@@ -10,12 +10,14 @@ from datetime import date, datetime, timezone
 import logging
 from pathlib import Path
 import threading
+import time
 
 from shapely.geometry.base import BaseGeometry
 
 from openNASR.exceptions import TableNotFoundError
 from openNASR.flightplan import RouteResolver
 from openNASR.nasr import NASR
+from openNASR.obstacles import DigitalObstacleFile, DofError, fetch_dof
 from openNASR_contract import Bucket, FetchError, Manifest, fetch_build, list_builds
 from openNASR_contract.fetch import (
     CLASS_AIRSPACE_NAME,
@@ -25,7 +27,7 @@ from openNASR_contract.fetch import (
 )
 
 from .airspace import AirspaceIndex
-from .map_layers import LayerName, MapLayer
+from .map_layers import LayerName, MapLayer, obstacle_features
 
 LOGGER = logging.getLogger("openNASR_api")
 
@@ -72,6 +74,7 @@ class CycleStore:
         *,
         max_loaded: int = 3,
         today: Callable[[], date] = lambda: datetime.now(timezone.utc).date(),
+        dof_fetch: Callable[[Path], Path] = fetch_dof,
     ) -> None:
         self.cache_dir = Path(cache_dir)
         self.bucket = bucket
@@ -82,6 +85,11 @@ class CycleStore:
         self._lookup_locks: dict[str, threading.Lock] = {}
         self._airspace: dict[str, AirspaceIndex] = {}
         self._map_layers: OrderedDict[tuple[str, LayerName], MapLayer] = OrderedDict()
+        self._dof_fetch = dof_fetch
+        self._dof: DigitalObstacleFile | None = None
+        self._dof_stamp: tuple[str, float] | None = None
+        self._dof_retry_at = 0.0
+        self._dof_lock = threading.Lock()
         self._lock = threading.Lock()
         self._refresh_lock = threading.Lock()
 
@@ -248,6 +256,34 @@ class CycleStore:
                     self._lookups[chosen] = nasr
             yield chosen, nasr
 
+    def obstacles(self) -> DigitalObstacleFile:
+        """The FAA Digital Obstacle File, downloaded and refreshed daily.
+
+        It is separate from NASR cycles. A failed refresh keeps serving the
+        copy already loaded; with none, the layer is unavailable.
+        """
+
+        with self._dof_lock:
+            path = None
+            if self._dof is None or time.monotonic() >= self._dof_retry_at:
+                try:
+                    path = self._dof_fetch(self.cache_dir)
+                except DofError as error:
+                    LOGGER.error("obstacle file refresh failed: %s", error)
+                    self._dof_retry_at = time.monotonic() + 600
+                    if self._dof is None:
+                        raise CycleUnavailableError(str(error)) from error
+            if path is not None:
+                stamp = (str(path), path.stat().st_mtime)
+                if self._dof is None or stamp != self._dof_stamp:
+                    try:
+                        self._dof = DigitalObstacleFile.from_zip(path)
+                    except DofError as error:
+                        raise CycleUnavailableError(str(error)) from error
+                    self._dof_stamp = stamp
+            assert self._dof is not None
+            return self._dof
+
     def map_layer(
         self,
         layer: LayerName,
@@ -257,6 +293,7 @@ class CycleStore:
         *,
         artcc: str | list[str] | None = None,
         boundary: BaseGeometry | None = None,
+        min_agl_ft: float = 0,
     ) -> tuple[str, dict]:
         chosen = effective_date or self.default_cycle()
         key = (chosen, layer)
@@ -269,6 +306,8 @@ class CycleStore:
                 raise CycleUnavailableError(f"cycle {chosen} is not available")
             if extent.is_empty:
                 return chosen, {"points": [], "lines": []}
+            if layer == "obstacles":
+                return chosen, obstacle_features(self.obstacles(), extent, min_agl_ft)
             with self._lock:
                 index = self._map_layers.get(key)
                 if index is not None:

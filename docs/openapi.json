@@ -84,9 +84,42 @@
       },
       "AirportMapPoint": {
         "properties": {
+          "agl_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agl Ft"
+          },
+          "amsl_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amsl Ft"
+          },
           "lat": {
             "title": "Lat",
             "type": "number"
+          },
+          "lighting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lighting"
           },
           "lon": {
             "title": "Lon",
@@ -106,6 +139,17 @@
               }
             ],
             "title": "Symbol"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           }
         },
         "required": [
@@ -271,6 +315,17 @@
             "title": "Cycle",
             "type": "string"
           },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
           "lines": {
             "items": {
               "items": {
@@ -287,6 +342,17 @@
             },
             "title": "Points",
             "type": "array"
+          },
+          "truncated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truncated"
           }
         },
         "required": [
@@ -689,10 +755,18 @@
               "fixes",
               "vors",
               "ndbs",
-              "other-navaids"
+              "other-navaids",
+              "obstacles"
             ],
             "title": "Layer",
             "type": "string"
+          },
+          "min_agl_ft": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Min Agl Ft",
+            "type": "integer"
           }
         },
         "required": [
@@ -1602,7 +1676,7 @@
   "info": {
     "description": "Resolve FAA flight-plan routes to latitude/longitude paths using FAA NASR data, and look up airports, fixes, navaids and airways. Every response names the NASR cycle it used. Partial results are normal: check `complete` and `diagnostics`.",
     "title": "openNASR API",
-    "version": "0.2.38"
+    "version": "0.2.39"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2281,7 +2355,7 @@
     },
     "/v1/airspace/layer": {
       "get": {
-        "description": "Map features in a selected ARTCC or the ARTCCs covering a point.",
+        "description": "Map features in a selected ARTCC or the ARTCCs covering a point.\n\n`min_agl_ft` applies to the `obstacles` layer only.",
         "operationId": "airspace_layer_v1_airspace_layer_get",
         "parameters": [
           {
@@ -2297,7 +2371,8 @@
                 "fixes",
                 "vors",
                 "ndbs",
-                "other-navaids"
+                "other-navaids",
+                "obstacles"
               ],
               "title": "Layer",
               "type": "string"
@@ -2376,6 +2451,18 @@
                 }
               ],
               "title": "Artcc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_agl_ft",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Min Agl Ft",
+              "type": "integer"
             }
           }
         ],

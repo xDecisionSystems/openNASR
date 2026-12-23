@@ -14,6 +14,7 @@ from openNASR.arrivals import STAR_KEY
 from openNASR.departure import DEPARTURE_KEY
 from openNASR.flightplan import RouteResolver
 from openNASR.nasr import NASR
+from openNASR.obstacles import DigitalObstacleFile
 from openNASR.plotting import PlottingIndex
 
 from .airspace import map_coordinates
@@ -28,6 +29,7 @@ LayerName = Literal[
     "vors",
     "ndbs",
     "other-navaids",
+    "obstacles",
 ]
 Coordinate = tuple[float, float]
 MapFeature = tuple[str, BaseGeometry] | tuple[str, Point, str]
@@ -112,6 +114,45 @@ def _point_features(nasr: NASR, layer: LayerName) -> Iterator[MapFeature]:
         if point:
             geometry = Point(point["lon"], point["lat"])
             yield (name, geometry, symbol) if symbol else (name, geometry)
+
+
+OBSTACLE_LIMIT = 5000
+
+
+def obstacle_features(
+    dof: DigitalObstacleFile, extent: BaseGeometry, min_agl_ft: float = 0
+) -> dict:
+    """Digital Obstacle File points inside ``extent``, tallest first.
+
+    At most ``OBSTACLE_LIMIT`` points are returned; ``truncated`` says the
+    shortest matches were left out.
+    """
+
+    found, total = dof.within(extent, min_agl_ft=min_agl_ft, limit=OBSTACLE_LIMIT)
+    edition = dof.edition
+    points = []
+    for obstacle in found:
+        point = {
+            "name": obstacle.oas,
+            "lat": obstacle.lat,
+            "lon": obstacle.lon,
+            "symbol": "OBSTACLE-LIT"
+            if obstacle.lighting not in {"", "N", "U"}
+            else "OBSTACLE",
+            "type": obstacle.type,
+            "lighting": obstacle.lighting,
+        }
+        if obstacle.agl_ft is not None:
+            point["agl_ft"] = obstacle.agl_ft
+        if obstacle.amsl_ft is not None:
+            point["amsl_ft"] = obstacle.amsl_ft
+        points.append(point)
+    return {
+        "points": points,
+        "lines": [],
+        "edition": edition.isoformat() if edition else None,
+        "truncated": total > len(found),
+    }
 
 
 class MapLayer:

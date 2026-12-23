@@ -33,7 +33,7 @@ from .limits import RateLimiter
 from .map_layers import LayerName
 from .store import CycleStore, CycleUnavailableError
 
-API_VERSION = "0.2.38"
+API_VERSION = "0.2.39"
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 ACCESS_LOG = logging.getLogger("openNASR_api.access")
@@ -345,12 +345,18 @@ class AirspaceResponse(BaseModel):
 class AirportMapPoint(Position):
     name: str
     symbol: str | None = None
+    type: str | None = None
+    lighting: str | None = None
+    agl_ft: int | None = None
+    amsl_ft: int | None = None
 
 
 class AirspaceLayerResponse(BaseModel):
     cycle: str
     points: list[AirportMapPoint]
     lines: list[list[Position]]
+    edition: str | None = None
+    truncated: bool | None = None
 
 
 BoundaryPosition = tuple[
@@ -377,6 +383,7 @@ class BoundaryLayerRequest(BaseModel):
         BoundaryPolygon | BoundaryMultiPolygon, Field(discriminator="type")
     ]
     cycle: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    min_agl_ft: int = Field(default=0, ge=0, le=100_000)
 
 
 class Health(BaseModel):
@@ -918,7 +925,12 @@ def create_app(
             raise HTTPException(422, "boundary must be a valid Polygon or MultiPolygon")
         try:
             chosen, features = store.map_layer(
-                request.layer, None, None, request.cycle, boundary=extent
+                request.layer,
+                None,
+                None,
+                request.cycle,
+                boundary=extent,
+                min_agl_ft=request.min_agl_ft,
             )
         except CycleUnavailableError as error:
             raise HTTPException(404 if request.cycle else 503, str(error)) from error
@@ -940,14 +952,20 @@ def create_app(
         artcc: Annotated[
             list[Annotated[str, Field(pattern=r"^[A-Z0-9]{3}$")]] | None, Query()
         ] = None,
+        min_agl_ft: Annotated[int, Query(ge=0, le=100_000)] = 0,
     ) -> dict[str, Any]:
-        """Map features in a selected ARTCC or the ARTCCs covering a point."""
+        """Map features in a selected ARTCC or the ARTCCs covering a point.
+
+        `min_agl_ft` applies to the `obstacles` layer only.
+        """
         if artcc is None and (lat is None or lon is None):
             raise HTTPException(422, "provide an ARTCC code or both coordinates")
         if artcc is not None and (lat is not None or lon is not None):
             raise HTTPException(422, "provide either an ARTCC code or coordinates")
         try:
-            chosen, features = store.map_layer(layer, lat, lon, cycle, artcc=artcc)
+            chosen, features = store.map_layer(
+                layer, lat, lon, cycle, artcc=artcc, min_agl_ft=min_agl_ft
+            )
         except CycleUnavailableError as error:
             raise HTTPException(404 if cycle else 503, str(error)) from error
         return {"cycle": chosen, **features}

@@ -77,6 +77,7 @@ const airspaceLayers = [
   ["vors", "VOR / VORTAC", "#80e9f8"],
   ["ndbs", "NDB", "#ffa47b"],
   ["other-navaids", "Other navaids", "#d7b7fc"],
+  ["obstacles", "Obstacles (DOF)", "#ff9d8f"],
 ];
 const currentExamples = new Map();
 const savedInputs = new Map();
@@ -717,6 +718,8 @@ function addAirspaceMap(data) {
         layer.data = response;
         if (layer.selected && !layer.data.points.length && !layer.data.lines.length) {
           message.textContent = `No ${name} outlines or features are available for this view.`;
+        } else if (response.truncated) {
+          message.textContent = `${name}: showing the tallest ${response.points.length.toLocaleString()} in this view. Zoom to a smaller area for the rest.`;
         }
         drawPlot();
       } catch (error) {
@@ -1026,6 +1029,20 @@ function drawNavigationSymbol(ctx, x, y, symbol, color) {
   };
   const compulsory = symbol.endsWith("-COMPULSORY");
   switch (symbol.replace(/-COMPULSORY$/, "")) {
+    case "OBSTACLE":
+    case "OBSTACLE-LIT":
+      // A mast with a crossbar; a filled head marks an obstacle that is lit.
+      ctx.beginPath();
+      ctx.moveTo(0, 4.5);
+      ctx.lineTo(0, -3);
+      ctx.moveTo(-3, 0);
+      ctx.lineTo(3, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -4.5, 1.8, 0, Math.PI * 2);
+      if (symbol === "OBSTACLE-LIT") ctx.fill();
+      else ctx.stroke();
+      return;
     case "FIX":
       polygon([[0, -4.5], [4.5, 3.5], [-4.5, 3.5]], compulsory);
       break;

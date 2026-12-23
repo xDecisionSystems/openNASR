@@ -45,7 +45,20 @@ On proxopotamus use `deploy/proxmox/install.sh --role api`. Set `OPENNASR_API_KE
 
 To query a map layer by shape, send `POST /v1/airspace/layer` with a GeoJSON
 `Polygon` or `MultiPolygon` in `boundary`, a `layer` such as `airports`,
-`fixes`, or `airways`, and an optional `cycle`. Coordinates use longitude
+`fixes`, `airways`, or `obstacles`, and an optional `cycle`. Coordinates use longitude
 followed by latitude. Close each ring by repeating its first position. Split
 boundaries that cross the antimeridian into a MultiPolygon. The response
 includes points inside or on the boundary and lines clipped to the shape.
+
+The `obstacles` layer is the FAA Digital Obstacle File (towers, stacks,
+turbines and other man-made obstacles), which the FAA publishes outside NASR.
+The service downloads `DAILY_DOF_CSV.ZIP` from `aeronav.faa.gov` on first use,
+keeps it under `<cache dir>/dof`, and refreshes it after 24 hours; if a refresh
+fails it keeps serving the copy it has, and with none the layer returns 503.
+Obstacle points carry `type`, `lighting`, `agl_ft` and `amsl_ft`. Add
+`min_agl_ft` (query parameter or request field) to drop shorter obstacles. At
+most the 5,000 tallest are returned; `truncated` is true when more matched.
+`edition` is the file's newest change date. Because the file has no NASR cycle,
+`cycle` here only selects the ARTCC extent. The server needs outbound HTTPS to
+`aeronav.faa.gov` for this layer. The loaded file holds about 115 MB; parsing it
+peaks near 750 MB for a few seconds, which the unit's 3 GB `MemoryMax` covers.
