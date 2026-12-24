@@ -311,19 +311,29 @@ def test_airport_search_orders_by_nearest_selected_airport_then_longest_runway()
 def _radar_query(rows):
     def query(table, *, filters, page_size, cursor):
         assert table == "RDR"
-        kept = [
-            r for r in rows if all(r[f.field] == f.value for f in filters)
-        ]
+        kept = [r for r in rows if all(r[f.field] == f.value for f in filters)]
         return SimpleNamespace(rows=tuple(kept), next_cursor=None)
 
     return query
 
 
 RADAR_ROWS = [
-    {"FACILITY_ID": "NCT", "FACILITY_TYPE": "TRACON", "RADAR_TYPE": "ARSR",
-     "RADAR_NO": "1", "RADAR_HRS": "24", "REMARK": ""},
-    {"FACILITY_ID": "NCT", "FACILITY_TYPE": "TRACON", "RADAR_TYPE": "ASR",
-     "RADAR_NO": "1", "RADAR_HRS": "24", "REMARK": ""},
+    {
+        "FACILITY_ID": "NCT",
+        "FACILITY_TYPE": "TRACON",
+        "RADAR_TYPE": "ARSR",
+        "RADAR_NO": "1",
+        "RADAR_HRS": "24",
+        "REMARK": "",
+    },
+    {
+        "FACILITY_ID": "NCT",
+        "FACILITY_TYPE": "TRACON",
+        "RADAR_TYPE": "ASR",
+        "RADAR_NO": "1",
+        "RADAR_HRS": "24",
+        "REMARK": "",
+    },
 ]
 
 

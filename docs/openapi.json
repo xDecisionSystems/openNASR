@@ -1773,7 +1773,7 @@
   "info": {
     "description": "Resolve FAA flight-plan routes to latitude/longitude paths using FAA NASR data, and look up airports, fixes, navaids and airways. Every response names the NASR cycle it used. Partial results are normal: check `complete` and `diagnostics`.",
     "title": "openNASR API",
-    "version": "0.2.39"
+    "version": "0.2.40"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3631,7 +3631,7 @@
     },
     "/v1/radars": {
       "get": {
-        "description": "Every radar record (about 370); filter by `radar_type` (ASR, PAR, ARSR, BCN) or `facility_type` (AIRPORT, TRACON).",
+        "description": "Every radar record (about 370), by `radar_type` or `facility_type`.\n\n`radar_type` is ASR, PAR, ARSR or BCN; `facility_type` is AIRPORT or TRACON.",
         "operationId": "list_radars_v1_radars_get",
         "parameters": [
           {
@@ -3766,7 +3766,7 @@
     },
     "/v1/radars/{identifier}": {
       "get": {
-        "description": "Radar records for an airport or TRACON; filter by `radar_type` (ASR, PAR, ARSR, BCN).",
+        "description": "Radars of one airport or TRACON; `radar_type` is ASR, PAR, ARSR or BCN.",
         "operationId": "get_radars_v1_radars__identifier__get",
         "parameters": [
           {

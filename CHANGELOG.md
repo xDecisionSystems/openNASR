@@ -7,6 +7,8 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.1.40]
+
 ### Added
 
 - API: `GET /llms.txt`, a public guide to the API for LLM agents, shipped as

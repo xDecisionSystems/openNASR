@@ -33,7 +33,7 @@ from .limits import RateLimiter
 from .map_layers import LayerName
 from .store import CycleStore, CycleUnavailableError
 
-API_VERSION = "0.2.39"
+API_VERSION = "0.2.40"
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 ACCESS_LOG = logging.getLogger("openNASR_api.access")
@@ -777,7 +777,10 @@ def create_app(
         radar_type: Annotated[str | None, Query(max_length=10)] = None,
         facility_type: Annotated[str | None, Query(max_length=7)] = None,
     ) -> dict[str, Any]:
-        """Every radar record (about 370); filter by `radar_type` (ASR, PAR, ARSR, BCN) or `facility_type` (AIRPORT, TRACON)."""
+        """Every radar record (about 370), by `radar_type` or `facility_type`.
+
+        `radar_type` is ASR, PAR, ARSR or BCN; `facility_type` is AIRPORT or TRACON.
+        """
 
         return entity(
             "radars",
@@ -798,7 +801,7 @@ def create_app(
         cycle: CycleParam = None,
         radar_type: Annotated[str | None, Query(max_length=10)] = None,
     ) -> dict[str, Any]:
-        """Radar records for an airport or TRACON; filter by `radar_type` (ASR, PAR, ARSR, BCN)."""
+        """Radars of one airport or TRACON; `radar_type` is ASR, PAR, ARSR or BCN."""
 
         return entity(
             "radars",
