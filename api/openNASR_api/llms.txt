@@ -1,0 +1,44 @@
+# openNASR API
+
+> Read-only HTTP API over validated FAA NASR (National Airspace System Resources) cycles. It resolves flight-plan route text to ordered latitude/longitude points and looks up airports, fixes, navaids, airways, arrivals, departures, radars, airspace and obstacles. Every response names the NASR cycle it used.
+
+## Start here
+
+- [OpenAPI contract](/openapi.json): complete, machine-readable description of every endpoint, parameter and response. Public; no key needed.
+- [Interactive docs](/docs): Swagger UI for the same contract.
+- [Explorer](/): browser map and tabs for airports, airspace, routes, arrivals and departures.
+
+## Authentication and limits
+
+- Every request except `/health`, `/ready`, `/openapi.json`, `/docs`, `/llms.txt` and `/` needs a key: send `X-API-Key: <key>` or `Authorization: Bearer <key>`. A server may run without keys on a private network.
+- Limits are per key (default 120 requests a minute). A limited request gets 429 with `Retry-After`.
+- Send your own `X-Request-ID` to correlate a request with the access log.
+
+## Concepts
+
+- **Cycle:** FAA NASR data is published every 28 days. Most endpoints take an optional `cycle` (for example `2026-11-26`); omit it for the latest available one. `GET /v1/cycles` lists them. An unknown cycle is 404; no cycle loaded is 503.
+- **Identifiers:** airports accept FAA or ICAO identifiers (`ABQ` or `KABQ`). Fixes and navaids can share a name, so they return a list of records. Source values are the FAA's own text; empty columns are dropped.
+- **Partial results are normal:** `POST /v1/route/resolve` returns 200 even when a route cannot be fully resolved. Read `complete` and `diagnostics`. Procedures that depend on runway or airport configuration return only the shared portion plus a `procedure_branches` warning.
+- **Coordinates** are decimal degrees; GeoJSON uses longitude then latitude.
+- **Obstacles are not NASR.** The `obstacles` layer is the FAA Digital Obstacle File, published separately and refreshed daily. It has no NASR cycle; `cycle` only selects the ARTCC extent.
+- **Radars:** the RDR table lists terminal radars at airports and TRACONs (`ASR`, `PAR`, `BCN`) and a few long-range `ARSR` sites. It is not a complete list of ARTCC en-route radars and has no coordinates.
+
+## Endpoints
+
+- `POST /v1/route/resolve` with `{"route": "KABQ.DOOKK3.TXO..KTYR"}` or `{"icao_message": "(FPL-...)"}`: ordered points, each with `kind`, `via` and `segment`, plus GeoJSON and diagnostics. `GET` with `?route=` does the same; `max_segment_nm` adds great-circle points.
+- `GET /v1/airports/search?q=&near=`: find airports by code, city or name.
+- `GET /v1/airports/{identifier}`: an airport with its runways and ILS localizers.
+- `GET /v1/airports/{identifier}/procedures/{kind}`: arrival or departure procedure rows for an airport.
+- `GET /v1/fixes/{identifier}`, `GET /v1/navaids/{identifier}`: records with this identifier.
+- `GET /v1/airways/search?q=`, `GET /v1/airways/{identifier}`: airway designations, ordered segments and plot segments.
+- `GET /v1/arrivals/{identifier}`, `GET /v1/departures/{identifier}`: STARs and departure procedures with ordered points and branches.
+- `GET /v1/radars`: every radar record; filter with `radar_type` (`ASR`, `PAR`, `ARSR`, `BCN`) or `facility_type` (`AIRPORT`, `TRACON`).
+- `GET /v1/radars/{identifier}`: radars of one airport or TRACON; optional `radar_type`.
+- `GET /v1/airspace/at?lat=&lon=`: ARTCC, FIR, CTA and UTA boundaries at a point, plus Class B/C/D/E polygons when the cycle has them.
+- `GET /v1/airspace/boundaries`, `GET /v1/airspace/viewport`: boundary geometry by kind or map window.
+- `GET` or `POST /v1/airspace/layer`: map layers (`airports`, `fixes`, `airways`, `obstacles`) inside a point, ARTCC or GeoJSON `Polygon`/`MultiPolygon`. `min_agl_ft` filters obstacles; at most 5,000 are returned and `truncated` says when more matched.
+- `GET /v1/cycles`: loaded cycles. `GET /health`, `GET /ready`: service status.
+
+## Optional
+
+- [Project documentation](https://github.com/xDecisionSystems/openNASR): data types, FAA CSV tables and the Python library behind the API.

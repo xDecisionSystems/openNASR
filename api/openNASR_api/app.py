@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -459,6 +459,17 @@ def create_app(
         for asset in ("explorer.css", "explorer.js"):
             html = html.replace(f'/ui/{asset}"', f'/ui/{asset}?v={API_VERSION}"')
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/llms.txt", include_in_schema=False)
+    def llms_txt() -> PlainTextResponse:
+        """A short guide to the API for LLM agents; public like `/openapi.json`."""
+
+        text = Path(__file__).with_name("llms.txt").read_text(encoding="utf-8")
+        return PlainTextResponse(
+            text,
+            media_type="text/plain; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):

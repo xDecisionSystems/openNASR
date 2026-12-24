@@ -276,6 +276,22 @@ def test_main_page_serves_the_explorer_and_its_assets(client):
         assert client.get(url).status_code == 200
 
 
+def test_llms_txt_is_public_and_lists_every_endpoint(client):
+    response = client.get("/llms.txt")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.text.startswith("# openNASR API")
+    assert client.get("/openapi.json").status_code == 200
+    paths = client.get("/openapi.json").json()["paths"]
+    missing = [
+        path
+        for path in paths
+        if path not in ("/health", "/ready") and path.split("{")[0] not in response.text
+    ]
+    assert missing == []
+
+
 @pytest.mark.parametrize(
     "params",
     [{"lat": 91, "lon": 0}, {"lat": 0, "lon": 181}, {"lat": "x", "lon": 0}, {"lat": 0}],

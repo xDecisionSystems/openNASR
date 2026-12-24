@@ -9,6 +9,8 @@ and versions follow Semantic Versioning.
 
 ### Added
 
+- API: `GET /llms.txt`, a public guide to the API for LLM agents, shipped as
+  `openNASR_api/llms.txt`. A test fails when an endpoint is missing from it.
 - API: `GET /v1/radars` lists every radar record in a cycle, and
   `GET /v1/radars/{identifier}` returns the radars of one airport or TRACON.
   Both accept `cycle` and `radar_type` (`ASR`, `PAR`, `ARSR`, `BCN`); the list

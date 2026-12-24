@@ -4,7 +4,9 @@ Read-only HTTP API over validated FAA NASR cycles. The headline endpoint resolve
 flight-plan route to an ordered list of latitude/longitude points, each with its source
 (`kind`, `via`, `segment`), plus GeoJSON and structured diagnostics. The full contract is
 [`docs/openapi.json`](../docs/openapi.json); the live service serves it at `/docs`.
-The explorer at `/` provides graphical tabs for airports, airspace, routes,
+`/llms.txt` is a short, public guide to the API for LLM agents (endpoints,
+authentication, cycles, caveats); like `/openapi.json` and `/docs` it needs no
+key. The explorer at `/` provides graphical tabs for airports, airspace, routes,
 arrivals, and departures. It can also supply an API key for a protected server.
 Arrival and departure results plot each published body and transition, with
 waypoint labels and controls to show or hide branches. Waypoints without a
