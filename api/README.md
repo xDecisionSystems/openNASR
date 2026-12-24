@@ -16,6 +16,8 @@ resolved position remain in the branch table, and the plot leaves a gap there.
 POST /v1/route/resolve   {"route": "KABQ.DOOKK3.TXO..KTYR"}        # or {"icao_message": "(FPL-...)"}
 GET  /v1/route/resolve?route=...&max_segment_nm=20                    # opt-in great-circle densify
 GET  /v1/airports/{id}  /v1/fixes/{id}  /v1/navaids/{id}  /v1/airways/{id}
+GET  /v1/obstacles?west=&south=&east=&north=   # DOF obstacles in a box
+GET  /v1/obstacles/{oas}                         # one obstacle, e.g. 24-000547
 GET  /v1/radars   # all radar sites; ?radar_type= &facility_type=
 GET  /v1/radars/{id}?radar_type=ARSR   # airport/TRACON radars (RDR)
 GET  /v1/arrivals/{id}  /v1/departures/{id}
@@ -53,6 +55,10 @@ To query a map layer by shape, send `POST /v1/airspace/layer` with a GeoJSON
 followed by latitude. Close each ring by repeating its first position. Split
 boundaries that cross the antimeridian into a MultiPolygon. The response
 includes points inside or on the boundary and lines clipped to the shape.
+
+`GET /v1/obstacles` returns the same data for a bounding box (`west`, `south`,
+`east`, `north`; `min_agl_ft`; `limit` up to 5,000) with every FAA field, and
+`GET /v1/obstacles/{oas}` returns one obstacle. Neither takes a `cycle`.
 
 The `obstacles` layer is the FAA Digital Obstacle File (towers, stacks,
 turbines and other man-made obstacles), which the FAA publishes outside NASR.

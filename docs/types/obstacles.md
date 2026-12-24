@@ -57,9 +57,23 @@ Codes are the FAA's own; see the FAA's DOF documentation for the full lists.
 
 ## In the API
 
-The API serves the DOF as the `obstacles` map layer (see the
-[API README](https://github.com/xDecisionSystems/openNASR/blob/main/api/README.md)),
-and the explorer can draw it over an ARTCC view.
+```
+GET /v1/obstacles?west=-77&south=38.5&east=-76&north=39.5&min_agl_ft=200&limit=100
+GET /v1/obstacles/24-000547
+```
+
+The list returns obstacles inside the box, tallest first, with every FAA field
+(`oas`, `status`, `country`, `state`, `city`, `lat`, `lon`, `type`, `quantity`,
+`agl_ft`, `amsl_ft`, `lighting`, `accuracy`, `marking`, `faa_study`, `action`,
+`julian_date`). `limit` defaults to 1,000 and is at most 5,000; `total` counts
+every match and `truncated` is true when `limit` cut the list. The box must not
+cross the antimeridian. `edition` is the file's newest change date. There is no
+`cycle`, because the file is not part of NASR. The single-obstacle form returns
+404 for an unknown OAS number, and both forms return 503 when the file has never
+been downloaded. To query a polygon or an ARTCC, use the `obstacles` map layer of
+`POST`/`GET /v1/airspace/layer` (see the
+[API README](https://github.com/xDecisionSystems/openNASR/blob/main/api/README.md)).
+The explorer draws that layer over an ARTCC view.
 
 ## Generated API
 

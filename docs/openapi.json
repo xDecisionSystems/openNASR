@@ -1282,6 +1282,175 @@
         "title": "NavaidsResponse",
         "type": "object"
       },
+      "ObstacleEntity": {
+        "properties": {
+          "accuracy": {
+            "title": "Accuracy",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "agl_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agl Ft"
+          },
+          "amsl_ft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amsl Ft"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "faa_study": {
+            "title": "Faa Study",
+            "type": "string"
+          },
+          "julian_date": {
+            "title": "Julian Date",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lighting": {
+            "title": "Lighting",
+            "type": "string"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "marking": {
+            "title": "Marking",
+            "type": "string"
+          },
+          "oas": {
+            "title": "Oas",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "oas",
+          "status",
+          "country",
+          "state",
+          "city",
+          "lat",
+          "lon",
+          "type",
+          "quantity",
+          "agl_ft",
+          "amsl_ft",
+          "lighting",
+          "accuracy",
+          "marking",
+          "faa_study",
+          "action",
+          "julian_date"
+        ],
+        "title": "ObstacleEntity",
+        "type": "object"
+      },
+      "ObstacleResponse": {
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "obstacle": {
+            "$ref": "#/components/schemas/ObstacleEntity"
+          }
+        },
+        "required": [
+          "edition",
+          "obstacle"
+        ],
+        "title": "ObstacleResponse",
+        "type": "object"
+      },
+      "ObstaclesResponse": {
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "obstacles": {
+            "items": {
+              "$ref": "#/components/schemas/ObstacleEntity"
+            },
+            "title": "Obstacles",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "edition",
+          "total",
+          "truncated",
+          "obstacles"
+        ],
+        "title": "ObstaclesResponse",
+        "type": "object"
+      },
       "Point": {
         "properties": {
           "kind": {
@@ -1773,7 +1942,7 @@
   "info": {
     "description": "Resolve FAA flight-plan routes to latitude/longitude paths using FAA NASR data, and look up airports, fixes, navaids and airways. Every response names the NASR cycle it used. Partial results are normal: check `complete` and `diagnostics`.",
     "title": "openNASR API",
-    "version": "0.2.40"
+    "version": "0.2.41"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3624,6 +3793,247 @@
           }
         ],
         "summary": "Get Navaid",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/v1/obstacles": {
+      "get": {
+        "description": "FAA Digital Obstacle File entries in a bounding box, tallest first.\n\nThe box is `west`, `south`, `east`, `north` in degrees and must not cross\nthe antimeridian (use two requests, or `POST /v1/airspace/layer` with a\n`MultiPolygon`). `total` counts every match; `truncated` is true when\n`limit` cut the list. The file is published outside NASR, so there is no\n`cycle`; `edition` is its newest change date.",
+        "operationId": "list_obstacles_v1_obstacles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "west",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "West",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "south",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "South",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "east",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "East",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "north",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "North",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_agl_ft",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Min Agl Ft",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObstaclesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown identifier or cycle"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; see Retry-After"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No cycle is available yet"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Obstacles",
+        "tags": [
+          "lookup"
+        ]
+      }
+    },
+    "/v1/obstacles/{oas}": {
+      "get": {
+        "description": "One obstacle by its OAS number, for example `24-000547`.",
+        "operationId": "get_obstacle_v1_obstacles__oas__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "oas",
+            "required": true,
+            "schema": {
+              "title": "Oas",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObstacleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Missing or invalid API key"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown identifier or cycle"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limit exceeded; see Retry-After"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No cycle is available yet"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Obstacle",
         "tags": [
           "lookup"
         ]

@@ -7,8 +7,14 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.1.42]
+
 ### Added
 
+- API: `GET /v1/obstacles` lists Digital Obstacle File entries in a bounding box
+  (`west`, `south`, `east`, `north`, `min_agl_ft`, `limit`; tallest first, with
+  `total` and `truncated`), and `GET /v1/obstacles/{oas}` returns one obstacle.
+  Both carry every FAA field and take no `cycle`.
 - `deploy/systemd/openNASR-update-archiver.{service,timer}`: the same polling
   update for the archiver guest (`opennasr-update --role archiver --latest`).
 

@@ -198,3 +198,76 @@ def test_obstacle_layer_is_unavailable_when_the_file_cannot_be_fetched(
     api = TestClient(create_app(store, ["k"], rate_limit_per_minute=0))
     body = {"layer": "obstacles", "boundary": boundary()}
     assert api.post("/v1/airspace/layer", headers=KEY, json=body).status_code == 503
+
+
+def test_obstacles_endpoint_lists_a_bounding_box_tallest_first(client):
+    response = client.get(
+        "/v1/obstacles",
+        headers=KEY,
+        params={"west": -77, "south": 38.5, "east": -76, "north": 39.5},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert [o["oas"] for o in data["obstacles"]] == [
+        "24-000547",
+        "24-000101",
+        "24-000102",
+    ]
+    assert data["total"] == 3 and data["truncated"] is False
+    assert data["edition"].startswith("2020-")
+    tower = data["obstacles"][0]
+    assert (tower["type"], tower["agl_ft"], tower["marking"]) == ("TOWER", 1280, "N")
+    assert tower["faa_study"] == "2012AEA04895OE"
+
+
+def test_obstacles_endpoint_applies_height_and_limit(client):
+    box_ = {"west": -77, "south": 38.5, "east": -76, "north": 39.5}
+
+    tall = client.get("/v1/obstacles", headers=KEY, params={**box_, "min_agl_ft": 1000})
+    assert [o["oas"] for o in tall.json()["obstacles"]] == ["24-000547"]
+
+    capped = client.get(
+        "/v1/obstacles", headers=KEY, params={**box_, "limit": 2}
+    ).json()
+    assert len(capped["obstacles"]) == 2
+    assert capped["total"] == 3 and capped["truncated"] is True
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"west": -76, "south": 38.5, "east": -77, "north": 39.5},
+        {"west": -77, "south": 39.5, "east": -76, "north": 38.5},
+        {"west": -77, "south": 38.5, "east": -76},
+        {"west": -77, "south": 38.5, "east": -76, "north": 39.5, "limit": 0},
+    ],
+)
+def test_obstacles_endpoint_rejects_bad_boxes(client, params):
+    assert client.get("/v1/obstacles", headers=KEY, params=params).status_code == 422
+
+
+def test_one_obstacle_is_found_by_oas_number(client):
+    found = client.get("/v1/obstacles/24-000547", headers=KEY)
+    assert found.status_code == 200
+    assert found.json()["obstacle"]["city"] == "BALTIMORE"
+    assert found.json()["obstacle"]["oas"] == "24-000547"
+    assert client.get("/v1/obstacles/00-000000", headers=KEY).status_code == 404
+
+
+def test_obstacle_endpoints_need_a_key(client):
+    assert client.get("/v1/obstacles/24-000547").status_code == 401
+    assert client.get("/v1/obstacles").status_code == 401
+
+
+def test_obstacle_endpoints_are_unavailable_without_the_file(make_nasr_from_fixture):
+    _, cache_root = make_nasr_from_fixture("core/pre_2026_09")
+
+    def offline(cache_dir):
+        raise DofError("offline")
+
+    store = CycleStore(cache_root, today=lambda: date(2026, 8, 20), dof_fetch=offline)
+    api = TestClient(create_app(store, ["k"], rate_limit_per_minute=0))
+    params = {"west": -77, "south": 38.5, "east": -76, "north": 39.5}
+    assert api.get("/v1/obstacles", headers=KEY, params=params).status_code == 503
+    assert api.get("/v1/obstacles/24-000547", headers=KEY).status_code == 503

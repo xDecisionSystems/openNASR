@@ -20,7 +20,7 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from shapely.geometry import shape
+from shapely.geometry import box, shape
 
 from openNASR.exceptions import ConfigurationError
 from openNASR.icaomessage import IcaoFlightPlan, IcaoMessageError
@@ -33,7 +33,7 @@ from .limits import RateLimiter
 from .map_layers import LayerName
 from .store import CycleStore, CycleUnavailableError
 
-API_VERSION = "0.2.40"
+API_VERSION = "0.2.41"
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 ACCESS_LOG = logging.getLogger("openNASR_api.access")
@@ -221,6 +221,38 @@ class NavaidEntity(FixEntity):
 class NavaidsResponse(BaseModel):
     cycle: str
     navaids: list[NavaidEntity]
+
+
+class ObstacleEntity(BaseModel):
+    oas: str
+    status: str
+    country: str
+    state: str
+    city: str
+    lat: float
+    lon: float
+    type: str
+    quantity: int
+    agl_ft: int | None
+    amsl_ft: int | None
+    lighting: str
+    accuracy: str
+    marking: str
+    faa_study: str
+    action: str
+    julian_date: str
+
+
+class ObstaclesResponse(BaseModel):
+    edition: str | None
+    total: int
+    truncated: bool
+    obstacles: list[ObstacleEntity]
+
+
+class ObstacleResponse(BaseModel):
+    edition: str | None
+    obstacle: ObstacleEntity
 
 
 class RadarEntity(BaseModel):
@@ -1039,6 +1071,67 @@ def create_app(
         except CycleUnavailableError as error:
             raise HTTPException(404 if cycle else 503, str(error)) from error
         return {"cycle": chosen, **features}
+
+    def obstacle_file():
+        try:
+            return store.obstacles()
+        except CycleUnavailableError as error:
+            raise HTTPException(503, str(error)) from error
+
+    @app.get(
+        "/v1/obstacles",
+        response_model=ObstaclesResponse,
+        responses=ERRORS,
+        dependencies=secured,
+        tags=["lookup"],
+    )
+    def list_obstacles(
+        west: Annotated[float, Query(ge=-180, le=180)],
+        south: Annotated[float, Query(ge=-90, le=90)],
+        east: Annotated[float, Query(ge=-180, le=180)],
+        north: Annotated[float, Query(ge=-90, le=90)],
+        min_agl_ft: Annotated[int, Query(ge=0, le=100_000)] = 0,
+        limit: Annotated[int, Query(ge=1, le=5_000)] = 1_000,
+    ) -> dict[str, Any]:
+        """FAA Digital Obstacle File entries in a bounding box, tallest first.
+
+        The box is `west`, `south`, `east`, `north` in degrees and must not cross
+        the antimeridian (use two requests, or `POST /v1/airspace/layer` with a
+        `MultiPolygon`). `total` counts every match; `truncated` is true when
+        `limit` cut the list. The file is published outside NASR, so there is no
+        `cycle`; `edition` is its newest change date.
+        """
+        if west >= east or south >= north:
+            raise HTTPException(422, "west must be below east and south below north")
+        dof = obstacle_file()
+        found, total = dof.within(
+            box(west, south, east, north), min_agl_ft=min_agl_ft, limit=limit
+        )
+        return {
+            "edition": dof.edition.isoformat() if dof.edition else None,
+            "total": total,
+            "truncated": total > len(found),
+            "obstacles": [asdict(obstacle) for obstacle in found],
+        }
+
+    @app.get(
+        "/v1/obstacles/{oas}",
+        response_model=ObstacleResponse,
+        responses=ERRORS,
+        dependencies=secured,
+        tags=["lookup"],
+    )
+    def get_obstacle(oas: str) -> dict[str, Any]:
+        """One obstacle by its OAS number, for example `24-000547`."""
+
+        dof = obstacle_file()
+        found = dof.get(oas)
+        if found is None:
+            raise HTTPException(404, f"obstacle {oas.strip()} is not in the file")
+        return {
+            "edition": dof.edition.isoformat() if dof.edition else None,
+            "obstacle": asdict(found),
+        }
 
     @app.get(
         "/v1/cycles",

@@ -79,6 +79,8 @@ def test_the_document_is_valid_json_with_the_expected_paths():
         "/v1/airports/{identifier}",
         "/v1/fixes/{identifier}",
         "/v1/navaids/{identifier}",
+        "/v1/obstacles",
+        "/v1/obstacles/{oas}",
         "/v1/radars",
         "/v1/radars/{identifier}",
         "/v1/airways/{identifier}",

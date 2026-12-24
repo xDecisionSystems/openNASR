@@ -32,6 +32,8 @@
 - `GET /v1/fixes/{identifier}`, `GET /v1/navaids/{identifier}`: records with this identifier.
 - `GET /v1/airways/search?q=`, `GET /v1/airways/{identifier}`: airway designations, ordered segments and plot segments.
 - `GET /v1/arrivals/{identifier}`, `GET /v1/departures/{identifier}`: STARs and departure procedures with ordered points and branches.
+- `GET /v1/obstacles?west=&south=&east=&north=`: FAA Digital Obstacle File entries in a bounding box, tallest first, with full FAA fields. `min_agl_ft` drops shorter ones and `limit` (default 1,000, at most 5,000) caps the list; `total` counts every match and `truncated` says when the cap cut it. The box must not cross the antimeridian. No `cycle`: the file is published outside NASR.
+- `GET /v1/obstacles/{oas}`: one obstacle by OAS number, for example `24-000547`.
 - `GET /v1/radars`: every radar record; filter with `radar_type` (`ASR`, `PAR`, `ARSR`, `BCN`) or `facility_type` (`AIRPORT`, `TRACON`).
 - `GET /v1/radars/{identifier}`: radars of one airport or TRACON; optional `radar_type`.
 - `GET /v1/airspace/at?lat=&lon=`: ARTCC, FIR, CTA and UTA boundaries at a point, plus Class B/C/D/E polygons when the cycle has them.
