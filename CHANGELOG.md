@@ -7,6 +7,18 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.1.41]
+
+### Added
+
+- `opennasr-update --latest [--min-age SECONDS]` installs the newest published
+  GitHub release when it is a newer plain `vX.Y.Z` tag, with the same signature,
+  hash and readiness checks as `--version`. A failed automatic install is not
+  retried for 24 hours, and `--rollback` now creates
+  `/etc/openNASR/auto-update.disabled`, which pauses `--latest` until removed.
+- `deploy/systemd/openNASR-update.{service,timer}`: poll every 20 minutes for a
+  release at least 30 minutes old. See RELEASE.md, "Automatic API updates".
+
 ## [2.1.40]
 
 ### Added

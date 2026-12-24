@@ -3,6 +3,7 @@
 
 import argparse
 from contextlib import contextmanager
+from datetime import datetime
 import fcntl
 import hashlib
 import json
@@ -14,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 REPOSITORY = "xDecisionSystems/openNASR"
 GITHUB = f"https://github.com/{REPOSITORY}"
@@ -23,6 +24,11 @@ APP = Path("/opt/openNASR")
 UNIT_ROOT = Path("/etc/systemd/system")
 DUCKDB_VERSION_FILE = Path("/etc/openNASR/duckdb-version")
 TAG_PATTERN = re.compile(r"v[0-9]+(?:\.[0-9]+){2}(?:[a-z0-9.+-]+)?")
+PLAIN_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
+LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+# Either file stops --latest. A rollback creates the first; remove it to resume.
+AUTO_DISABLED = Path("/etc/openNASR/auto-update.disabled")
+FAILED_RETRY_SECONDS = 24 * 3600
 
 
 def download(url, destination):
@@ -280,6 +286,56 @@ def prune_releases(role, unit, override, previous):
         print(f"Removed superseded release {path.name}")
 
 
+def release_marker(text):
+    match = re.match(r"# openNASR release (\S+)\n", text)
+    return match.group(1) if match else None
+
+
+def latest_release():
+    request = Request(
+        LATEST_URL,
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "opennasr-update"},
+    )
+    with urlopen(request, timeout=30) as response:
+        release = json.load(response)
+    published = datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
+    return release["tag_name"], published.timestamp()
+
+
+def auto_target(role, override, min_age, now=None):
+    """The newest published release to install, or None with the reason printed."""
+
+    now = time.time() if now is None else now
+    if AUTO_DISABLED.exists():
+        print(f"automatic updates are disabled ({AUTO_DISABLED} exists)")
+        return None
+    tag, published = latest_release()
+    wanted = PLAIN_TAG.fullmatch(tag)
+    if not wanted:
+        print(f"latest release {tag} is not a plain vX.Y.Z tag; not installing")
+        return None
+    current = release_marker(read_override(override))
+    installed = PLAIN_TAG.fullmatch(current or "")
+    if installed and tuple(map(int, installed.groups())) >= tuple(
+        map(int, wanted.groups())
+    ):
+        print(f"{role} is up to date at {current} (latest is {tag})")
+        return None
+    age = now - published
+    if age < min_age:
+        print(f"{tag} is {int(age)} s old; waiting for {min_age} s before installing")
+        return None
+    failed = APP / f"{role}.auto-update-failed"
+    if (
+        failed.exists()
+        and failed.read_text().strip() == tag
+        and now - failed.stat().st_mtime < FAILED_RETRY_SECONDS
+    ):
+        print(f"{tag} failed to install recently; not retrying until it has aged out")
+        return None
+    return tag
+
+
 @contextmanager
 def update_lock():
     with (APP / ".update.lock").open("a") as lock:
@@ -292,7 +348,19 @@ def main():
     parser.add_argument("--role", required=True, choices=("api", "archiver"))
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument("--version", metavar="TAG")
+    operation.add_argument(
+        "--latest",
+        action="store_true",
+        help="install the newest GitHub release if it is newer (used by the timer)",
+    )
     operation.add_argument("--rollback", action="store_true")
+    parser.add_argument(
+        "--min-age",
+        type=int,
+        default=0,
+        metavar="SECONDS",
+        help="with --latest, wait this long after a release is published",
+    )
     parser.add_argument("--ready-url", default="http://127.0.0.1:8000/ready")
     args = parser.parse_args()
     if os.geteuid() != 0:
@@ -308,17 +376,38 @@ def main():
         subprocess.run(
             ["systemctl", "cat", unit], check=True, stdout=subprocess.DEVNULL
         )
-        if args.rollback:
-            replacement = previous.read_text(encoding="utf-8")
-        else:
-            marker = f"# openNASR release {args.version}\n"
-            if read_override(override).startswith(marker):
-                print(f"{role} is already configured for {args.version}")
+        if args.latest:
+            args.version = auto_target(role, override, args.min_age)
+            if args.version is None:
                 return
-            executable = install(args.version, role)
-            command = f"{executable} run" if role == "archiver" else str(executable)
-            replacement = f"{marker}[Service]\nExecStart=\nExecStart={command}\n"
-        switch(role, unit, args.ready_url, override, previous, replacement)
+        failed = APP / f"{role}.auto-update-failed"
+        try:
+            if args.rollback:
+                replacement = previous.read_text(encoding="utf-8")
+            else:
+                marker = f"# openNASR release {args.version}\n"
+                if read_override(override).startswith(marker):
+                    print(f"{role} is already configured for {args.version}")
+                    return
+                executable = install(args.version, role)
+                command = (
+                    f"{executable} run" if role == "archiver" else str(executable)
+                )
+                replacement = f"{marker}[Service]\nExecStart=\nExecStart={command}\n"
+            switch(role, unit, args.ready_url, override, previous, replacement)
+        except Exception:
+            if args.latest:
+                failed.write_text(f"{args.version}\n", encoding="utf-8")
+            raise
+        failed.unlink(missing_ok=True)
+        if args.rollback:
+            AUTO_DISABLED.parent.mkdir(parents=True, exist_ok=True)
+            AUTO_DISABLED.write_text(
+                f"Created by a rollback of {role}. Remove this file to resume "
+                "automatic updates.\n",
+                encoding="utf-8",
+            )
+            print(f"automatic updates are now disabled; remove {AUTO_DISABLED}")
         try:
             prune_releases(role, unit, override, previous)
         except (OSError, subprocess.CalledProcessError) as error:

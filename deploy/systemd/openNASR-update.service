@@ -1,0 +1,13 @@
+[Unit]
+Description=Install the newest signed openNASR API release, if there is one
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Cosign lives in /usr/local/bin. Releases are installed only after the Sigstore
+# signature, the pinned workflow and every asset hash verify; a release that does
+# not pass /ready is rolled back. Wait 30 minutes after a release is published.
+Environment=PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/local/sbin/opennasr-update --role api --latest --min-age 1800
+TimeoutStartSec=30min

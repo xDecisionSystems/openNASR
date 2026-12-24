@@ -4,6 +4,7 @@ import hashlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -222,3 +223,127 @@ def test_pruning_preserves_active_and_rollback_releases(
         path.exists() for path in (current, previous, effective, other, unrelated)
     )
     assert link.is_symlink()
+
+
+def _auto(updater, tmp_path, monkeypatch, *, latest, installed=None, **kwargs):
+    monkeypatch.setattr(updater, "APP", tmp_path)
+    monkeypatch.setattr(updater, "AUTO_DISABLED", tmp_path / "auto-update.disabled")
+    monkeypatch.setattr(updater, "latest_release", lambda: latest)
+    override = tmp_path / "50-signed-release.conf"
+    if installed:
+        override.write_text(f"# openNASR release {installed}\n[Service]\n")
+    return updater.auto_target(
+        "api", override, kwargs.pop("min_age", 0), now=kwargs.pop("now", 10_000)
+    )
+
+
+@pytest.mark.parametrize(
+    "tag,installed,expected",
+    [
+        ("v2.1.41", "v2.1.40", "v2.1.41"),
+        ("v2.1.41", None, "v2.1.41"),
+        ("v2.1.10", "v2.1.9", "v2.1.10"),
+        ("v2.1.40", "v2.1.40", None),
+        ("v2.1.39", "v2.1.40", None),
+        ("v2.1.41rc1", "v2.1.40", None),
+    ],
+)
+def test_latest_only_moves_forward_to_plain_releases(
+    updater, tmp_path, monkeypatch, tag, installed, expected
+):
+    got = _auto(updater, tmp_path, monkeypatch, latest=(tag, 0), installed=installed)
+
+    assert got == expected
+
+
+def test_latest_waits_for_the_minimum_release_age(updater, tmp_path, monkeypatch):
+    latest = ("v2.1.41", 9_000)
+
+    assert _auto(updater, tmp_path, monkeypatch, latest=latest, min_age=1800) is None
+    assert (
+        _auto(updater, tmp_path, monkeypatch, latest=latest, min_age=900) == "v2.1.41"
+    )
+
+
+def test_latest_respects_the_disable_file(updater, tmp_path, monkeypatch):
+    (tmp_path / "auto-update.disabled").write_text("paused")
+
+    assert _auto(updater, tmp_path, monkeypatch, latest=("v2.1.41", 0)) is None
+
+
+def test_latest_does_not_retry_a_failed_release_until_it_ages_out(
+    updater, tmp_path, monkeypatch
+):
+    failed = tmp_path / "api.auto-update-failed"
+    failed.write_text("v2.1.41\n")
+    os.utime(failed, (9_900, 9_900))
+
+    assert _auto(updater, tmp_path, monkeypatch, latest=("v2.1.41", 0)) is None
+    assert _auto(updater, tmp_path, monkeypatch, latest=("v2.1.42", 0)) == "v2.1.42"
+    assert (
+        _auto(updater, tmp_path, monkeypatch, latest=("v2.1.41", 0), now=100_000)
+        == "v2.1.41"
+    )
+
+
+def _run_main(updater, tmp_path, monkeypatch, argv, *, install, switch):
+    monkeypatch.setattr(updater, "APP", tmp_path)
+    monkeypatch.setattr(updater, "UNIT_ROOT", tmp_path / "systemd")
+    monkeypatch.setattr(updater, "AUTO_DISABLED", tmp_path / "auto-update.disabled")
+    monkeypatch.setattr(updater, "latest_release", lambda: ("v2.1.41", 0))
+    monkeypatch.setattr(updater.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(updater.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(updater, "install", install)
+    monkeypatch.setattr(updater, "switch", switch)
+    monkeypatch.setattr(updater, "prune_releases", lambda *a: None)
+    monkeypatch.setattr(sys, "argv", ["opennasr-update", *argv])
+    updater.main()
+
+
+def test_a_failed_automatic_update_is_remembered(updater, tmp_path, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("not ready")
+
+    with pytest.raises(RuntimeError):
+        _run_main(
+            updater,
+            tmp_path,
+            monkeypatch,
+            ["--role", "api", "--latest"],
+            install=lambda tag, role: tmp_path / "bin",
+            switch=broken,
+        )
+
+    assert (tmp_path / "api.auto-update-failed").read_text() == "v2.1.41\n"
+
+
+def test_a_manual_rollback_pauses_automatic_updates(updater, tmp_path, monkeypatch):
+    (tmp_path / "api.previous-exec-start").write_text("old")
+    (tmp_path / "api.auto-update-failed").write_text("v2.1.41\n")
+
+    _run_main(
+        updater,
+        tmp_path,
+        monkeypatch,
+        ["--role", "api", "--rollback"],
+        install=None,
+        switch=lambda *a: None,
+    )
+
+    assert (tmp_path / "auto-update.disabled").exists()
+    assert not (tmp_path / "api.auto-update-failed").exists()
+
+
+def test_a_successful_manual_update_does_not_pause_automatic_updates(
+    updater, tmp_path, monkeypatch
+):
+    _run_main(
+        updater,
+        tmp_path,
+        monkeypatch,
+        ["--role", "api", "--version", "v2.1.41"],
+        install=lambda tag, role: tmp_path / "bin",
+        switch=lambda *a: None,
+    )
+
+    assert not (tmp_path / "auto-update.disabled").exists()

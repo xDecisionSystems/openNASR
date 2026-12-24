@@ -125,6 +125,58 @@ remains on disk. After a successful switch, the updater removes superseded
 release venvs for that role while keeping the active and rollback venvs. It
 defers cleanup when an archiver run is in progress.
 
+### Automatic API updates
+
+The API guest polls GitHub for new signed releases. `deploy/systemd/` holds two
+units, `openNASR-update.service` and `openNASR-update.timer`. The timer starts
+10 minutes after boot and then every 20 minutes (plus up to 2 minutes of random
+delay), and the service runs:
+
+```sh
+opennasr-update --role api --latest --min-age 1800
+```
+
+`--latest` reads GitHub's newest published release (never a draft or
+pre-release) and installs it only when all of these hold. Everything else about
+the install is unchanged: the Sigstore signature, the pinned release workflow
+and every asset hash are verified, and a release that does not pass `/ready` is
+rolled back.
+
+- Its tag is a plain `vX.Y.Z` and is newer than the installed one. The updater
+  never moves backwards on its own.
+- It was published at least `--min-age` seconds ago (30 minutes here), which
+  leaves time to delete a bad release before the guest installs it.
+- Automatic updates are not disabled (below).
+- That tag has not failed to install in the last 24 hours. A failed automatic
+  install is recorded in `/opt/openNASR/api.auto-update-failed` and the
+  service run ends in the `failed` state.
+
+Install the units on a guest (as root, once; the updater itself must already be
+a release that supports `--latest`):
+
+```sh
+install -m 644 openNASR-update.service openNASR-update.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now openNASR-update.timer
+```
+
+To update by hand from inside the guest, use any of these. They share one lock
+with the timer, so they cannot overlap:
+
+```sh
+systemctl start openNASR-update.service              # same check the timer runs
+opennasr-update --role api --latest                  # now, with no minimum age
+opennasr-update --role api --version v2.1.41         # a specific release
+journalctl -u openNASR-update.service -n 30          # what the last run did
+systemctl list-timers openNASR-update.timer          # when it runs next
+```
+
+To stop automatic updates, for example during an investigation, create
+`/etc/openNASR/auto-update.disabled`; remove it to resume. `opennasr-update
+--rollback` creates it too, so the timer does not reinstall the release you
+just rolled back. Remove the file once a fixed release is out. Manual
+`--version` installs do not create or remove it, so with the timer enabled the
+guest still moves on to the newest release at the next run.
+
 ### Roll out builder 2
 
 Update the API guest first. Verify readiness and routing against its cached
