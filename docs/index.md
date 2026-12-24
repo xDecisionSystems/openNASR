@@ -85,8 +85,15 @@ Python API.
 | Data area | Information represented |
 | --- | --- |
 | [Aviation services](types/aviation-services.md) | ATC facilities, radar sites, communication outlets, frequency assignments, automated weather stations, Flight Service Stations, and FAA location identifiers. |
-| [Obstacles](types/obstacles.md) | The FAA Digital Obstacle File: towers, stacks, turbines and other man-made obstacles with position, height, lighting and marking. Published separately from NASR. |
 | [Military data](types/military-data.md) | Airport-linked military operations and military training routes with their agencies, route points, schedules, and related published records. |
+
+### Data outside NASR
+
+These datasets are published by the FAA separately from the NASR subscription, so openNASR reads them with their own loaders rather than `NASR`.
+
+| Data area | Information represented |
+| --- | --- |
+| [Obstacles](types/obstacles.md) | The FAA Digital Obstacle File: towers, stacks, turbines and other man-made obstacles with position, height, lighting and marking. Published separately from NASR. |
 
 ## Documentation
 

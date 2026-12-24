@@ -26,6 +26,16 @@ departures
 preferred-route
 flightplan
 aviation-services
-obstacles
 military-data
+```
+
+## Data outside NASR
+
+These datasets are published separately from NASR and are loaded with their own
+classes rather than `NASR`.
+
+```{toctree}
+:maxdepth: 1
+
+obstacles
 ```

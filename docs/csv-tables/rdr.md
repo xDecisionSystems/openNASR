@@ -20,6 +20,22 @@ the selected cycle when exact compatibility is required.
 | `RADAR_HRS` | RADAR Hours of Operation. | Text, up to 200 characters | hours | No | `24` |
 | `REMARK` | Remark associated with RADAR Operations. | Text, up to 1500 characters | Not applicable | Yes | `(RADAR_TYPE) RADAR - PAR - NO NOTAM MP: 1500-1730Z++ MON-FRI.` |
 
+## Radar types and coverage
+
+`RADAR_TYPE` values seen in the 2026-11-26 cycle:
+
+| `RADAR_TYPE` | Meaning | Records |
+| --- | --- | --- |
+| `ASR` | Airport surveillance radar (terminal approach) | 316 |
+| `PAR` | Precision approach radar | 50 |
+| `ARSR` | Air route surveillance radar (long-range en-route) | 3 |
+| `BCN` | Beacon | 2 |
+
+Records belong to an airport or a TRACON, never to an ARTCC. The file is
+mostly terminal radar. The only `ARSR` records in that cycle are three at the
+`NCT` TRACON, so the file is not a complete list of the en-route radars that
+ARTCCs use.
+
 ## Sources
 
 - `RDR_CSV_DATA_STRUCTURE.csv` for FAA type, maximum length, and nullability
