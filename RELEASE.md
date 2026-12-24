@@ -125,10 +125,14 @@ remains on disk. After a successful switch, the updater removes superseded
 release venvs for that role while keeping the active and rollback venvs. It
 defers cleanup when an archiver run is in progress.
 
-### Automatic API updates
+### Automatic updates
 
-The API guest polls GitHub for new signed releases. `deploy/systemd/` holds two
-units, `openNASR-update.service` and `openNASR-update.timer`. The timer starts
+The API and archiver guests each poll GitHub for new signed releases.
+`deploy/systemd/` holds a service and timer for each: `openNASR-update.*` (API)
+and `openNASR-update-archiver.*` (archiver, the same with `--role archiver`).
+The archiver's new release starts on its next daily run; a run in progress is
+not interrupted, and a release that fails the archiver's bucket check is not
+installed. The timer starts
 10 minutes after boot and then every 20 minutes (plus up to 2 minutes of random
 delay), and the service runs:
 
@@ -152,7 +156,8 @@ rolled back.
   service run ends in the `failed` state.
 
 Install the units on a guest (as root, once; the updater itself must already be
-a release that supports `--latest`):
+a release that supports `--latest`). Use the `openNASR-update-archiver` units
+on the archiver guest:
 
 ```sh
 install -m 644 openNASR-update.service openNASR-update.timer /etc/systemd/system/
@@ -164,7 +169,8 @@ with the timer, so they cannot overlap:
 
 ```sh
 systemctl start openNASR-update.service              # same check the timer runs
-opennasr-update --role api --latest                  # now, with no minimum age
+                                                     # (openNASR-update-archiver.service on the archiver)
+opennasr-update --role api --latest                  # now, with no minimum age (--role archiver there)
 opennasr-update --role api --version v2.1.41         # a specific release
 journalctl -u openNASR-update.service -n 30          # what the last run did
 systemctl list-timers openNASR-update.timer          # when it runs next

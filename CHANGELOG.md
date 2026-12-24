@@ -7,6 +7,11 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/systemd/openNASR-update-archiver.{service,timer}`: the same polling
+  update for the archiver guest (`opennasr-update --role archiver --latest`).
+
 ## [2.1.41]
 
 ### Added
