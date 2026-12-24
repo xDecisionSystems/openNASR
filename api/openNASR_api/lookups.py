@@ -259,6 +259,57 @@ def navaids(query: Callable[..., Any], identifier: str) -> list[dict]:
     ]
 
 
+def _radar_entities(rows: list[dict]) -> list[dict]:
+    return [
+        {
+            "facility_id": r.get("FACILITY_ID"),
+            "facility_type": r.get("FACILITY_TYPE"),
+            "type": r.get("RADAR_TYPE"),
+            "number": r.get("RADAR_NO"),
+            "hours": r.get("RADAR_HRS"),
+            "base": r,
+        }
+        for r in rows
+    ]
+
+
+def _radar_rows(query: Callable[..., Any], filters: list[QueryFilter]) -> list[dict]:
+    try:
+        return _rows(query, "RDR", *filters)
+    except QueryTableNotFoundError:
+        return []
+
+
+def radars(
+    query: Callable[..., Any], identifier: str, radar_type: str | None = None
+) -> list[dict]:
+    """Radar records for an airport or TRACON identifier, optionally one type."""
+
+    ident = identifier.strip().upper()
+    filters = [QueryFilter.eq("FACILITY_ID", ident)]
+    if radar_type:
+        filters.append(QueryFilter.eq("RADAR_TYPE", radar_type.strip().upper()))
+    rows = _radar_rows(query, filters)
+    if not rows:
+        raise NotFoundError(f"no radar for {ident} is in this cycle")
+    return _radar_entities(rows)
+
+
+def all_radars(
+    query: Callable[..., Any],
+    radar_type: str | None = None,
+    facility_type: str | None = None,
+) -> list[dict]:
+    """Every radar record in the cycle, optionally narrowed by type or facility type."""
+
+    filters = []
+    if radar_type:
+        filters.append(QueryFilter.eq("RADAR_TYPE", radar_type.strip().upper()))
+    if facility_type:
+        filters.append(QueryFilter.eq("FACILITY_TYPE", facility_type.strip().upper()))
+    return _radar_entities(_radar_rows(query, filters))
+
+
 def search_airways(rows: list[dict[str, str]], text: str) -> list[str]:
     term = text.strip().upper()
     if not term:

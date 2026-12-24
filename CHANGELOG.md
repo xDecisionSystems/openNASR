@@ -7,6 +7,14 @@ and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- API: `GET /v1/radars` lists every radar record in a cycle, and
+  `GET /v1/radars/{identifier}` returns the radars of one airport or TRACON.
+  Both accept `cycle` and `radar_type` (`ASR`, `PAR`, `ARSR`, `BCN`); the list
+  also accepts `facility_type` (`AIRPORT`, `TRACON`). Records carry the FAA row
+  and no coordinates, because the RDR table has none.
+
 ## [2.1.39]
 
 ### Added

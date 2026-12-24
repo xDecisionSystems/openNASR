@@ -306,3 +306,46 @@ def test_airport_search_orders_by_nearest_selected_airport_then_longest_runway()
     assert (
         lookups.search_airports(rows, "Test", runway_lengths=lengths)[0]["id"] == "FAR"
     )
+
+
+def _radar_query(rows):
+    def query(table, *, filters, page_size, cursor):
+        assert table == "RDR"
+        kept = [
+            r for r in rows if all(r[f.field] == f.value for f in filters)
+        ]
+        return SimpleNamespace(rows=tuple(kept), next_cursor=None)
+
+    return query
+
+
+RADAR_ROWS = [
+    {"FACILITY_ID": "NCT", "FACILITY_TYPE": "TRACON", "RADAR_TYPE": "ARSR",
+     "RADAR_NO": "1", "RADAR_HRS": "24", "REMARK": ""},
+    {"FACILITY_ID": "NCT", "FACILITY_TYPE": "TRACON", "RADAR_TYPE": "ASR",
+     "RADAR_NO": "1", "RADAR_HRS": "24", "REMARK": ""},
+]
+
+
+def test_radars_are_listed_and_filtered_by_type():
+    query = _radar_query(RADAR_ROWS)
+
+    assert [r["type"] for r in lookups.radars(query, "nct")] == ["ARSR", "ASR"]
+    only = lookups.radars(query, "NCT", "arsr")
+    assert [r["type"] for r in only] == ["ARSR"]
+    assert only[0]["facility_type"] == "TRACON"
+    assert "REMARK" not in only[0]["base"]
+
+
+def test_unknown_radar_facility_is_not_found():
+    with pytest.raises(lookups.NotFoundError):
+        lookups.radars(_radar_query(RADAR_ROWS), "ZZZ")
+
+
+def test_all_radars_can_be_filtered_by_type_and_facility_type():
+    query = _radar_query(RADAR_ROWS)
+
+    assert len(lookups.all_radars(query)) == 2
+    assert [r["type"] for r in lookups.all_radars(query, "arsr")] == ["ARSR"]
+    assert len(lookups.all_radars(query, facility_type="tracon")) == 2
+    assert lookups.all_radars(query, "PAR") == []

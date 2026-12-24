@@ -223,6 +223,20 @@ class NavaidsResponse(BaseModel):
     navaids: list[NavaidEntity]
 
 
+class RadarEntity(BaseModel):
+    facility_id: str | None
+    facility_type: str | None
+    type: str | None
+    number: str | None
+    hours: str | None
+    base: dict[str, str]
+
+
+class RadarsResponse(BaseModel):
+    cycle: str
+    radars: list[RadarEntity]
+
+
 class AirwayWaypoint(BaseModel):
     name: str
     position: Position | None
@@ -739,6 +753,48 @@ def create_app(
         """Every navaid record with this identifier (several when a name is shared)."""
 
         return entity("navaids", lookups.navaids, identifier, cycle)
+
+    @app.get(
+        "/v1/radars",
+        response_model=RadarsResponse,
+        responses=ERRORS,
+        dependencies=secured,
+        tags=["lookup"],
+    )
+    def list_radars(
+        cycle: CycleParam = None,
+        radar_type: Annotated[str | None, Query(max_length=10)] = None,
+        facility_type: Annotated[str | None, Query(max_length=7)] = None,
+    ) -> dict[str, Any]:
+        """Every radar record (about 370); filter by `radar_type` (ASR, PAR, ARSR, BCN) or `facility_type` (AIRPORT, TRACON)."""
+
+        return entity(
+            "radars",
+            lambda query, _: lookups.all_radars(query, radar_type, facility_type),
+            "",
+            cycle,
+        )
+
+    @app.get(
+        "/v1/radars/{identifier}",
+        response_model=RadarsResponse,
+        responses=ERRORS,
+        dependencies=secured,
+        tags=["lookup"],
+    )
+    def get_radars(
+        identifier: str,
+        cycle: CycleParam = None,
+        radar_type: Annotated[str | None, Query(max_length=10)] = None,
+    ) -> dict[str, Any]:
+        """Radar records for an airport or TRACON; filter by `radar_type` (ASR, PAR, ARSR, BCN)."""
+
+        return entity(
+            "radars",
+            lambda query, ident: lookups.radars(query, ident, radar_type),
+            identifier,
+            cycle,
+        )
 
     @app.get(
         "/v1/airways/search",

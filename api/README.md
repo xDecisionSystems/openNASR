@@ -14,6 +14,8 @@ resolved position remain in the branch table, and the plot leaves a gap there.
 POST /v1/route/resolve   {"route": "KABQ.DOOKK3.TXO..KTYR"}        # or {"icao_message": "(FPL-...)"}
 GET  /v1/route/resolve?route=...&max_segment_nm=20                    # opt-in great-circle densify
 GET  /v1/airports/{id}  /v1/fixes/{id}  /v1/navaids/{id}  /v1/airways/{id}
+GET  /v1/radars   # all radar sites; ?radar_type= &facility_type=
+GET  /v1/radars/{id}?radar_type=ARSR   # airport/TRACON radars (RDR)
 GET  /v1/arrivals/{id}  /v1/departures/{id}
 GET  /v1/airspace/at?lat=&lon=       # FAA boundaries and available class polygons
 GET  /v1/cycles   /health   /ready
